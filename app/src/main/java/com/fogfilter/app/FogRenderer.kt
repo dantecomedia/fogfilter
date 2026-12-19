@@ -40,7 +40,9 @@ class FogRenderer(private val listener: Listener) : GLSurfaceView.Renderer {
     }
 
     @Volatile var params = RenderParams()
-    @Volatile var rotationDegrees = 0
+    /** Total clockwise rotation from the raw sensor image to the current display orientation. */
+    @Volatile var sensorToDisplay = 90
+    private var lastApplied = -1
     @Volatile var bufferWidth = 1920
     @Volatile var bufferHeight = 1080
 
@@ -136,8 +138,16 @@ class FogRenderer(private val listener: Listener) : GLSurfaceView.Renderer {
         val p = params
         frame++
 
-        val rot = rotationDegrees
-        val swap = rot % 180 != 0
+        // Some devices (most real phones) already rotate frames through the SurfaceTexture
+        // matrix, others don't. Read what the matrix applies and rotate only by what's left.
+        val applied = matrixRotation(texMatrix)
+        if (applied != lastApplied) {
+            Log.i("FogFilter", "SurfaceTexture matrix rotation: $applied")
+            lastApplied = applied
+        }
+        val rot = (sensorToDisplay - applied + 360) % 360
+        // Final upright image is the raw buffer rotated by sensorToDisplay in total.
+        val swap = sensorToDisplay % 180 != 0
         val imgW = (if (swap) bufferHeight else bufferWidth).toFloat()
         val imgH = (if (swap) bufferWidth else bufferHeight).toFloat()
         val imgAspect = imgW / imgH
@@ -296,6 +306,19 @@ class FogRenderer(private val listener: Listener) : GLSurfaceView.Renderer {
         val mean = sumL / max(samples, 1)
         val target = (0.42f / max(mean, 0.02f)).coerceIn(0.75f, 3f)
         autoGain += (target - autoGain) * 0.1f
+    }
+
+    /**
+     * Clockwise rotation (0/90/180/270) that the SurfaceTexture matrix applies to the buffer.
+     * The matrix maps display texcoords (y up) to buffer texcoords, where t grows from the
+     * buffer's first (top) row. We look at where the display's "right" direction lands in the
+     * buffer image: right -> 0, up -> 90, left -> 180, down -> 270.
+     */
+    private fun matrixRotation(m: FloatArray): Int {
+        val du = m[0]
+        val dv = m[1]
+        val deg = Math.toDegrees(kotlin.math.atan2(-dv.toDouble(), du.toDouble()))
+        return (((deg / 90.0).roundToInt() * 90) % 360 + 360) % 360
     }
 
     private fun bindTex(tex: Int) {

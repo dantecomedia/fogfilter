@@ -80,7 +80,7 @@ class MainActivity : AppCompatActivity(), FogRenderer.Listener {
     private val displayListener = object : DisplayManager.DisplayListener {
         override fun onDisplayAdded(displayId: Int) {}
         override fun onDisplayRemoved(displayId: Int) {}
-        override fun onDisplayChanged(displayId: Int) = updateTargetRotation()
+        override fun onDisplayChanged(displayId: Int) = updateRotation()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -155,7 +155,7 @@ class MainActivity : AppCompatActivity(), FogRenderer.Listener {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        updateTargetRotation()
+        updateRotation()
     }
 
     // ---- Camera ---------------------------------------------------------------------------
@@ -198,6 +198,7 @@ class MainActivity : AppCompatActivity(), FogRenderer.Listener {
             provider.unbindAll()
             camera = provider.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, p)
             preview = p
+            updateRotation()
         } catch (e: Exception) {
             Toast.makeText(this, "Camera error: ${e.message}", Toast.LENGTH_LONG).show()
         }
@@ -213,8 +214,7 @@ class MainActivity : AppCompatActivity(), FogRenderer.Listener {
         renderer.bufferWidth = res.width
         renderer.bufferHeight = res.height
         request.setTransformationInfoListener(ContextCompat.getMainExecutor(this)) { info ->
-            renderer.rotationDegrees = info.rotationDegrees
-            glView.requestRender()
+            updateRotation()
         }
         st.setDefaultBufferSize(res.width, res.height)
         val surface = Surface(st)
@@ -226,8 +226,12 @@ class MainActivity : AppCompatActivity(), FogRenderer.Listener {
         (if (android.os.Build.VERSION.SDK_INT >= 30) display?.rotation
         else windowManager.defaultDisplay.rotation) ?: Surface.ROTATION_0
 
-    private fun updateTargetRotation() {
-        preview?.targetRotation = displayRotation()
+    /** Re-derives the image rotation from the current display orientation. */
+    private fun updateRotation() {
+        val rotation = displayRotation()
+        preview?.targetRotation = rotation
+        camera?.cameraInfo?.let { renderer.sensorToDisplay = it.getSensorRotationDegrees(rotation) }
+        glView.requestRender()
     }
 
     // ---- Gestures -------------------------------------------------------------------------

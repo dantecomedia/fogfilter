@@ -10,7 +10,7 @@
 3. When asked, allow your browser or **My Files** to **Install unknown apps**.
 4. Open the APK and tap **Install**. You need Android 8.0 or newer.
 
-Tested on a foldable emulator: unfolded inner screen (2076×2152), cover-screen shape (1080×2364), all four orientations, and folding/unfolding without the camera restarting.
+The picture always follows how the phone is held, like the stock camera app, in portrait, landscape and both flipped orientations.
 
 Android app that shows the rear camera live through a real-time GPU fog-removal pipeline, as a visibility aid when driving in fog.
 
