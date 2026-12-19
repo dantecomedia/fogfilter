@@ -52,6 +52,7 @@ class MainActivity : AppCompatActivity(), FogRenderer.Listener {
     private lateinit var overlay: View
     private lateinit var status: TextView
     private lateinit var btnCompare: TextView
+    private lateinit var btnView: TextView
     private lateinit var btnAdjust: TextView
     private lateinit var adjustPanel: View
     private lateinit var compareLabel: View
@@ -59,7 +60,7 @@ class MainActivity : AppCompatActivity(), FogRenderer.Listener {
     private lateinit var presetRow: LinearLayout
     private val presetChips = mutableListOf<TextView>()
     private var modeChip: TextView? = null
-    private val sliders = mutableListOf<Pair<SeekBar, (FogSettings) -> Float>>()
+    private val sliders = mutableListOf<Triple<SeekBar, TextView, (FogSettings) -> Float>>()
     private var autoSwitch: SwitchCompat? = null
 
     private var compare = false
@@ -94,10 +95,12 @@ class MainActivity : AppCompatActivity(), FogRenderer.Listener {
 
         prefs = getSharedPreferences("fogfilter", Context.MODE_PRIVATE)
         settings = FogSettings.load(prefs)
+        fitView = prefs.getBoolean("fitView", false)
 
         overlay = findViewById(R.id.overlay)
         status = findViewById(R.id.status)
         btnCompare = findViewById(R.id.btnCompare)
+        btnView = findViewById(R.id.btnView)
         btnAdjust = findViewById(R.id.btnAdjust)
         adjustPanel = findViewById(R.id.adjustPanel)
         compareLabel = findViewById(R.id.compareLabel)
@@ -177,10 +180,11 @@ class MainActivity : AppCompatActivity(), FogRenderer.Listener {
     private fun bindCamera() {
         val provider = cameraProvider ?: return
         val selector = ResolutionSelector.Builder()
-            .setAspectRatioStrategy(AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY)
+            // 4:3 is the native sensor shape on almost all phones: the widest field of view.
+            .setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
             .setResolutionStrategy(
                 ResolutionStrategy(
-                    Size(1920, 1080),
+                    Size(1920, 1440),
                     ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER
                 )
             )
@@ -270,6 +274,7 @@ class MainActivity : AppCompatActivity(), FogRenderer.Listener {
     }
 
     private var compareSplit = 0.5f
+    private var fitView = false
 
     // ---- Controls -------------------------------------------------------------------------
 
@@ -298,6 +303,12 @@ class MainActivity : AppCompatActivity(), FogRenderer.Listener {
             compareSplit = 0.5f
             btnCompare.isSelected = compare
             compareLabel.visibility = if (compare) View.VISIBLE else View.GONE
+            applySettings()
+        }
+        btnView.setOnClickListener {
+            fitView = !fitView
+            prefs.edit().putBoolean("fitView", fitView).apply()
+            syncChips()
             applySettings()
         }
         btnAdjust.setOnClickListener {
@@ -331,7 +342,7 @@ class MainActivity : AppCompatActivity(), FogRenderer.Listener {
         sliderContainer.addView(sw)
 
         sliderContainer.addView(TextView(this).apply {
-            text = "Pinch to zoom · Tap to hide controls · In Compare, drag to move the divider"
+            text = "Pinch to zoom · Tap to hide controls · In Compare, drag to move the divider · View: Fit shows the whole camera frame"
             setTextColor(0x99FFFFFF.toInt())
             textSize = 12f
             setPadding(0, dp(10), 0, 0)
@@ -340,18 +351,27 @@ class MainActivity : AppCompatActivity(), FogRenderer.Listener {
     }
 
     private fun addSlider(label: String, get: (FogSettings) -> Float, set: (FogSettings, Float) -> Unit) {
-        val title = TextView(this).apply {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(6), 0, 0)
+        }
+        row.addView(TextView(this).apply {
             text = label
             setTextColor(0xFFFFFFFF.toInt())
             textSize = 14f
-            setPadding(0, dp(6), 0, 0)
+        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        val value = TextView(this).apply {
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.amber))
+            textSize = 14f
         }
+        row.addView(value)
         val bar = SeekBar(this).apply {
             max = 100
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(sb: SeekBar, progress: Int, fromUser: Boolean) {
                     if (!fromUser) return
                     set(settings, progress / 100f)
+                    value.text = "$progress"
                     settings.preset = "Custom"
                     syncChips()
                     applySettings()
@@ -360,9 +380,9 @@ class MainActivity : AppCompatActivity(), FogRenderer.Listener {
                 override fun onStopTrackingTouch(sb: SeekBar) {}
             })
         }
-        sliderContainer.addView(title)
+        sliderContainer.addView(row)
         sliderContainer.addView(bar)
-        sliders += bar to get
+        sliders += Triple(bar, value, get)
     }
 
     private fun makeChip(text: String, onClick: () -> Unit): TextView =
@@ -377,7 +397,11 @@ class MainActivity : AppCompatActivity(), FogRenderer.Listener {
         }
 
     private fun syncControls() {
-        for ((bar, get) in sliders) bar.progress = (get(settings) * 100).roundToInt()
+        for ((bar, value, get) in sliders) {
+            val v = (get(settings) * 100).roundToInt()
+            bar.progress = v
+            value.text = "$v"
+        }
         autoSwitch?.isChecked = settings.autoExposure
         syncChips()
     }
@@ -385,10 +409,11 @@ class MainActivity : AppCompatActivity(), FogRenderer.Listener {
     private fun syncChips() {
         for (chip in presetChips) chip.isSelected = chip.text == settings.preset
         modeChip?.text = "Colour: ${settings.mode.label}"
+        btnView.setText(if (fitView) R.string.view_fit else R.string.view_fill)
     }
 
     private fun applySettings() {
-        renderer.params = settings.toParams(if (compare) compareSplit else 0f)
+        renderer.params = settings.toParams(if (compare) compareSplit else 0f, fitView)
         glView.requestRender()
         settings.save(prefs)
         showStatus(settings.preset)

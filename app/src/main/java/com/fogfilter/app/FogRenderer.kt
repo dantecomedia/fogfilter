@@ -29,6 +29,7 @@ data class RenderParams(
     val mode: Int = 0,
     val split: Float = 0f,
     val autoExposure: Boolean = true,
+    val fit: Boolean = false,
 )
 
 class FogRenderer(private val listener: Listener) : GLSurfaceView.Renderer {
@@ -105,10 +106,14 @@ class FogRenderer(private val listener: Listener) : GLSurfaceView.Renderer {
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
         viewW = width
         viewH = height
-        // Process at view resolution, capped at 1920 on the long side.
-        val scale = min(1f, 1920f / max(width, height))
-        val cw = max(16, (width * scale).roundToInt())
-        val ch = max(16, (height * scale).roundToInt())
+    }
+
+    /** Sizes the processing buffers for an output of w x h, capped at 1920 on the long side. */
+    private fun ensureBuffers(w: Int, h: Int) {
+        val scale = min(1f, 1920f / max(w, h))
+        val cw = max(16, (w * scale).roundToInt())
+        val ch = max(16, (h * scale).roundToInt())
+        if (cw == camFbo.width && ch == camFbo.height) return
         camFbo.ensure(cw, ch)
         val sw = (cw + 7) / 8
         val sh = (ch + 7) / 8
@@ -131,6 +136,23 @@ class FogRenderer(private val listener: Listener) : GLSurfaceView.Renderer {
         val p = params
         frame++
 
+        val rot = rotationDegrees
+        val swap = rot % 180 != 0
+        val imgW = (if (swap) bufferHeight else bufferWidth).toFloat()
+        val imgH = (if (swap) bufferWidth else bufferHeight).toFloat()
+        val imgAspect = imgW / imgH
+
+        // Output rectangle: whole view (Fill) or the largest rect with the camera's aspect (Fit).
+        var outX = 0; var outY = 0; var outW = viewW; var outH = viewH
+        if (p.fit) {
+            if (imgAspect > viewW.toFloat() / viewH) {
+                outH = (viewW / imgAspect).roundToInt(); outY = (viewH - outH) / 2
+            } else {
+                outW = (viewH * imgAspect).roundToInt(); outX = (viewW - outW) / 2
+            }
+        }
+        ensureBuffers(outW, outH)
+
         // P0: camera -> camFbo (rotated, center-cropped)
         camFbo.bind()
         progCam.use()
@@ -138,16 +160,11 @@ class FogRenderer(private val listener: Listener) : GLSurfaceView.Renderer {
         GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, oesTex)
         GLES20.glUniform1i(progCam.u("uTex"), 0)
         GLES20.glUniformMatrix4fv(progCam.u("uTexMatrix"), 1, false, texMatrix, 0)
-        val rot = rotationDegrees
         val rad = Math.toRadians(rot.toDouble())
         val c = cos(rad).toFloat()
         val s = sin(rad).toFloat()
         GLES20.glUniformMatrix2fv(progCam.u("uRot"), 1, false, floatArrayOf(c, s, -s, c), 0)
-        val swap = rot % 180 != 0
-        val imgW = (if (swap) bufferHeight else bufferWidth).toFloat()
-        val imgH = (if (swap) bufferWidth else bufferHeight).toFloat()
-        val imgAspect = imgW / imgH
-        val viewAspect = viewW.toFloat() / viewH
+        val viewAspect = outW.toFloat() / outH
         if (imgAspect > viewAspect) {
             GLES20.glUniform2f(progCam.u("uCrop"), viewAspect / imgAspect, 1f)
         } else {
@@ -184,6 +201,9 @@ class FogRenderer(private val listener: Listener) : GLSurfaceView.Renderer {
         // P4: final composite to screen
         GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
         GLES20.glViewport(0, 0, viewW, viewH)
+        GLES20.glClearColor(0f, 0f, 0f, 1f)
+        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
+        GLES20.glViewport(outX, outY, outW, outH)
         progFinal.use()
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, camFbo.tex)

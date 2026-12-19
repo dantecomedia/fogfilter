@@ -36,6 +36,8 @@
 
             <TextView
                 android:id="@+id/status"
+                android:singleLine="true"
+                android:ellipsize="end"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
@@ -44,6 +46,11 @@
                 android:textSize="13sp"
                 android:shadowColor="#000000"
                 android:shadowRadius="4" />
+
+            <TextView
+                android:id="@+id/btnView"
+                style="@style/Chip"
+                android:text="@string/view_fill" />
 
             <TextView
                 android:id="@+id/btnCompare"
@@ -72,8 +79,8 @@
         <ScrollView
             android:id="@+id/adjustPanel"
             android:layout_width="320dp"
-            android:layout_height="match_parent"
-            android:layout_gravity="end"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|end"
             android:layout_marginTop="64dp"
             android:layout_marginBottom="72dp"
             android:layout_marginEnd="8dp"

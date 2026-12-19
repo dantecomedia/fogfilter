@@ -1,6 +1,8 @@
 <resources>
     <string name="app_name">FogFilter</string>
     <string name="compare">Compare</string>
+    <string name="view_fill">View: Fill</string>
+    <string name="view_fit">View: Fit</string>
     <string name="adjust">Adjust</string>
     <string name="compare_label">ORIGINAL          |          FOGFILTER</string>
     <string name="safety_title">Drive safely</string>

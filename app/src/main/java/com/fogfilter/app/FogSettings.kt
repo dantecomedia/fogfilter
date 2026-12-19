@@ -17,7 +17,7 @@ data class FogSettings(
     var autoExposure: Boolean = true,
     var preset: String = "Medium fog",
 ) {
-    fun toParams(split: Float) = RenderParams(
+    fun toParams(split: Float, fit: Boolean) = RenderParams(
         omega = 0.95f * dehaze,
         t0 = 0.4f - 0.3f * dehaze,
         detail = 2.5f * detail,
@@ -29,6 +29,7 @@ data class FogSettings(
         mode = mode.ordinal,
         split = split,
         autoExposure = autoExposure,
+        fit = fit,
     )
 
     fun save(prefs: SharedPreferences) {
