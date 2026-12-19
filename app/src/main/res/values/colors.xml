@@ -1,0 +1,5 @@
+<resources>
+    <color name="amber">#FFC233</color>
+    <color name="chip_bg">#99101418</color>
+    <color name="chip_stroke">#55FFFFFF</color>
+</resources>

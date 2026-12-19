@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">FogFilter</string>
+    <string name="compare">Compare</string>
+    <string name="adjust">Adjust</string>
+    <string name="compare_label">ORIGINAL          |          FOGFILTER</string>
+    <string name="safety_title">Drive safely</string>
+    <string name="safety_body">FogFilter is a visibility aid, not a substitute for your own eyes.\n\n• Mount your phone securely and choose your settings before you set off.\n• Never touch the phone while the vehicle is moving.\n• In fog: slow down, use dipped headlights and fog lights, and keep a long gap.\n• Camera images can lag, hide hazards, or mislead. Always watch the road directly.\n• Follow your local laws on phone use and mounting while driving.</string>
+    <string name="safety_ok">I understand</string>
+    <string name="permission_needed">FogFilter needs the camera to see through the fog.</string>
+</resources>
